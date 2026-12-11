@@ -16,15 +16,18 @@ def load_model():
     return YOLO(str(WEIGHTS))
 
 
-def inference(data, conf=0.25, iou=0.7):
+def inference(data, conf=0.25, iou=0.7, agnostic=True):
     """Detect traffic lights in one image.
 
     data: an RGB PIL image or a BGR numpy frame from OpenCV.
+    agnostic: if True, overlapping boxes of different colours are merged and only
+    the most confident one is kept, so one light gets one colour.
     Returns (detections, annotated) where detections is a list of dicts
     and annotated is an RGB numpy image with the boxes drawn on it.
     """
     model = load_model()
-    result = model.predict(data, imgsz=IMG_SIZE, conf=conf, iou=iou, verbose=False)[0]
+    result = model.predict(data, imgsz=IMG_SIZE, conf=conf, iou=iou,
+                           agnostic_nms=agnostic, verbose=False)[0]
 
     detections = []
     for box in result.boxes:
