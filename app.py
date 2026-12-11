@@ -17,6 +17,9 @@ with st.sidebar:
                      help="Detections below this confidence are hidden.")
     iou = st.slider("NMS IoU threshold", 0.1, 0.9, 0.7, 0.05,
                     help="How much two boxes may overlap before the weaker one is removed.")
+    agnostic = st.checkbox("One colour per light", value=True,
+                           help="Remove overlapping boxes even when they have different colours, "
+                                "keeping only the most confident one.")
     st.info("Student project. Do not use it for real driving decisions.")
 
 image_tab, video_tab = st.tabs(["Image", "Video"])
@@ -25,7 +28,7 @@ with image_tab:
     file = st.file_uploader("Upload an image", type=["jpg", "jpeg", "png"])
     if file:
         image = load_image(file)
-        detections, annotated = inference(image, conf=conf, iou=iou)
+        detections, annotated = inference(image, conf=conf, iou=iou, agnostic=agnostic)
 
         left, right = st.columns(2)
         left.image(image, caption="Original")
@@ -58,7 +61,7 @@ with video_tab:
             if not ok:
                 break
             if index % step == 0:
-                detections, annotated = inference(frame, conf=conf, iou=iou)
+                detections, annotated = inference(frame, conf=conf, iou=iou, agnostic=agnostic)
                 for colour in {d["colour"] for d in detections}:
                     frames_with[colour] = frames_with.get(colour, 0) + 1
                 frame_view.image(annotated, caption=f"Frame {index}")
