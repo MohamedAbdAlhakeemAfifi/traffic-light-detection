@@ -1,0 +1,12 @@
+data/
+runs/
+*.zip
+_pycache_/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.pytest_cache/
+.env
+*.key
+.streamlit/secrets.toml
