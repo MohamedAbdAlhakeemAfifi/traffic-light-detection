@@ -5,3 +5,4 @@ ultralytics==8.4.234
 streamlit
 pandas
 Pillow
+pi-heif  # Ultralytics' image loader needs it to report unreadable uploads cleanly

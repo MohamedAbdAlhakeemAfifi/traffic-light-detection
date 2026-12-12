@@ -1,43 +1,110 @@
 # Traffic Light Detection
 
-## Project description
-A deep learning model that finds traffic lights in dashcam images and video and
-classifies each one as **red**, **yellow** or **green**. We fine-tuned a pretrained
-**YOLO11n** object detector (Ultralytics) and built a Streamlit app where you can upload
-an image or a short video and see the detections with their confidence scores.
+Finds traffic lights in dashcam images and video and reports each one as **red**, **yellow**, **green**, or **unclear**. A fine-tuned **YOLO11n** detector finds the lights and predicts their colour; a lamp check then looks inside each box and marks the light as unclear when the lamps that are on don't match the prediction (for example, when more than one lamp is lit).
 
-## Demo
-TODO (Streamlit Community Cloud link)
+**Live demo:** https://traffic-light-detection-mgclgbndtmmphw9c86ifaq.streamlit.app
+
+## How it works
+
+1. **Detection (deep learning).** YOLO11n, fine-tuned on 6,846 images, returns a box and a colour (red, yellow, green) for every traffic light. Overlapping boxes are merged even when their colours differ (class-agnostic NMS), so one light gets one box.
+2. **Lamp check (OpenCV).** Inside each box, `model/lamp_check.py` finds the bright spots (lamps that are on) and reads each spot's colour from the saturated glow around it. The centre of a lit lamp is often overexposed and looks white or yellow, so the glow is more reliable than the centre.
+3. **Decision.** One lit lamp with the same colour as YOLO gives that colour. Several colours, no lit lamp, or a different colour gives **unclear**, drawn in grey. Boxes under 15 px tall are too small to check, so YOLO's colour is kept.
+
+Both steps can be switched off in the app's sidebar to compare.
+
+## Results
+
+Measured on the held-out test split (987 images, 1,136 lights), which was not used for training or for choosing the best epoch. Settings: imgsz 640, YOLO's own colour (no lamp check).
+
+| Class | Precision | Recall | mAP@50 | mAP@50-95 |
+|-------|-----------|--------|--------|-----------|
+| all | 0.934 | 0.877 | 0.916 | 0.632 |
+| green | 0.915 | 0.886 | 0.927 | 0.631 |
+| red | 0.898 | 0.844 | 0.882 | 0.595 |
+| yellow | 0.988 | 0.901 | 0.938 | 0.669 |
+
+Validation scores were 0.944 (mAP@50) and 0.673 (mAP@50-95); the small gap to test means the model generalizes within this dataset.
+
+**Confusion matrix at confidence 0.25** (rows = prediction, columns = truth):
+
+| | true green | true red | true yellow | true background |
+|---|---|---|---|---|
+| pred green | 273 | 4 | 15 | 19 |
+| pred red | 3 | 330 | 15 | 38 |
+| pred yellow | 0 | 0 | 400 | 8 |
+| pred background | 31 | 51 | 14 | 0 |
+
+- Only 37 of 1,040 detected lights (3.6%) got the wrong colour. Most errors are missed or extra detections, not colour mix-ups.
+- Red is the weakest class: 51 of 385 red lights were missed. Missed red lights have a median height of 22 px, against 103 px for the ones found.
+- Many "extra" red detections are real lights that were never labeled in the dataset, so the true precision is probably a little higher.
+
+Full details, plots and the error analysis are in `notebooks/traffic_light_detection.ipynb`; every training run is logged in `experiments.md`.
+
+## Known limitations
+
+- **Small, distant lights** are often missed (see the 22 px figure above).
+- **One colour per light.** The dataset labels each light with a single colour, so the model can't describe a light with several lamps lit; the lamp check turns those cases into "unclear" instead of guessing.
+- **Different from the training data.** The dataset is curated (yellow is as common as red and green, which real traffic is not). On a dashcam clip from another country, the model missed a distant red light and took a car's tail light for a red light.
+- **Lamp check.** Unusual lamp designs (for example a pedestrian figure drawn inside a red lamp) come out as "unclear", and very dim lamps can be missed.
+- **Video.** Frames are judged one at a time (no smoothing between frames); at most 900 frames (about 30 seconds) are processed.
+- This is a student project. **Do not use it for real driving decisions.**
 
 ## Run locally
+
 ```bash
-git clone TODO
+git clone https://github.com/MohamedAbdAlhakeemAfifi/traffic-light-detection.git
 cd traffic-light-detection
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Run the tests:
+
+```bash
+pip install pytest
+pytest
+```
+
+## Training
+
+Training runs in Google Colab (`notebooks/traffic_light_detection.ipynb`, T4 GPU). The Roboflow API key is read from Colab Secrets (`ROBOFLOW_API_KEY`) and is never stored in the notebook.
+
+| Setting | Value |
+|---------|-------|
+| Model | YOLO11n, starting from COCO-pretrained `yolo11n.pt` |
+| Image size | 640 |
+| Epochs | 50 (early stopping patience 15; all 50 ran) |
+| Batch | 16 |
+| Optimizer | AdamW, learning rate 0.001429 (chosen automatically) |
+| Augmentation | Mosaic (off for the last 10 epochs), horizontal flip 0.5, **no vertical flip** (it would put red below green), HSV colour jitter |
+| Seed | 42, deterministic |
+| Training time | 1.44 hours |
+
 ## Dataset
-- **Name:** DATA ANALYTICS, version 2, on Roboflow Universe
-- **Link:** https://universe.roboflow.com/lisatrafficlights/data-analytics-ncbsw-edeak/dataset/2
+
+- **DATA ANALYTICS**, version 2, by the Roboflow Universe workspace *lisatrafficlights*: https://universe.roboflow.com/lisatrafficlights/data-analytics-ncbsw-edeak/dataset/2
 - **License:** CC BY 4.0
-- **Size:** 8,579 images (3,355 unique original filenames), 3 classes: green, red, yellow
-- The dataset came with no validation or test set, so we created an 80/10/10 split
-  ourselves, grouping files by their original name to avoid data leakage
-  (see the notebook, section 4).
+- 8,579 images (3,355 unique original photos), 3 classes: green, red, yellow.
+- **Changes we made:** the download had no validation or test set, so we split it 80/10/10 ourselves (train 6,846, valid 746, test 987 images). Copies of the same photo were kept in the same split to avoid data leakage.
 
 ## Repository structure
+
 ```
-app.py                 Streamlit app
-model/predict.py       loads the model and runs inference
-model/preprocess.py    input handling (image size, colour order)
-model/best.pt          trained weights
-notebooks/             experiments: EDA, preprocessing, training, evaluation
-experiments.md         log of every training run
+app.py                  Streamlit app (image and video tabs)
+model/predict.py        loads the model, runs detection and the lamp check, draws the boxes
+model/lamp_check.py     finds lit lamps inside a box and decides the final state
+model/preprocess.py     reads uploads (EXIF rotation, RGB), image size
+model/best.pt           trained weights
+notebooks/              data analysis, training and evaluation
+tests/                  automated tests (pytest)
+experiments.md          log of every training run
+.streamlit/config.toml  upload size limit (50 MB)
 ```
 
-## Results
-TODO
+## License
+
+This project uses Ultralytics YOLO, which is licensed under AGPL-3.0. The dataset is licensed under CC BY 4.0.
 
 ## Team
-See [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
+
+See [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
