@@ -107,4 +107,7 @@ This project uses Ultralytics YOLO, which is licensed under AGPL-3.0. The datase
 
 ## Team
 
-See [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
+- **Mohamed Abdalhakeem Afifi** — data and Colab
+- **Mohamed Ibrahim Salah** — code and repository
+
+Details in [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
