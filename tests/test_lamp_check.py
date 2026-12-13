@@ -46,7 +46,7 @@ def test_decide_state():
     assert decide_state("red", 60, ["red"]) == "red"
     assert decide_state("green", 60, ["red"]) == "unclear"          # green sign case
     assert decide_state("green", 60, ["red", "yellow", "green"]) == "unclear"
-    assert decide_state("red", 60, []) == "unclear"
+    assert decide_state("red", 60, []) == "red"                     # no lamp found: keep YOLO
     assert decide_state("red", 10, []) == "red"                     # too small to check
 
 
