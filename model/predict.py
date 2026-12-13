@@ -39,15 +39,21 @@ def _to_bgr(data):
 
 def _draw(image_bgr, detections):
     out = image_bgr.copy()
+    # Scale lines and text with the image so labels stay readable on large photos
+    scale = max(0.5, min(out.shape[:2]) / 700)
+    line = max(2, round(2 * scale))
+    font_weight = max(1, round(scale))
     for d in detections:
         x1, y1, x2, y2 = d["box (x1, y1, x2, y2)"]
         colour = STATE_COLOURS[d["state"]]
-        cv2.rectangle(out, (x1, y1), (x2, y2), colour, 2)
+        cv2.rectangle(out, (x1, y1), (x2, y2), colour, line)
         label = f'{d["state"]} {d["confidence"]:.2f}'
-        (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-        cv2.rectangle(out, (x1, max(y1 - th - 6, 0)), (x1 + tw + 4, max(y1, th + 6)), colour, -1)
-        cv2.putText(out, label, (x1 + 2, max(y1 - 4, th + 2)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+        (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, font_weight)
+        pad = round(4 * scale)
+        top = max(y1 - th - base - 2 * pad, 0)
+        cv2.rectangle(out, (x1, top), (x1 + tw + 2 * pad, top + th + base + 2 * pad), colour, -1)
+        cv2.putText(out, label, (x1 + pad, top + pad + th),
+                    cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), font_weight, cv2.LINE_AA)
     return out
 
 
