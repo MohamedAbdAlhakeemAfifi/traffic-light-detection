@@ -43,6 +43,15 @@ Validation scores were 0.944 (mAP@50) and 0.673 (mAP@50-95); the small gap to te
 - **Image size:** running the 640-trained model at a larger size made it worse on the test set (mAP@50 0.897 at 640, 0.886 at 960, 0.849 at 1280; red recall 0.847, 0.810, 0.751), so the app keeps 640.
 - **Confidence threshold:** on the validation split, mean F1 is highest at 0.28 and almost flat between 0.2 and 0.5, so the app keeps 0.25.
 - **One colour per light:** with class-agnostic NMS, as in the app, test mAP@50 is 0.897 instead of 0.916; precision (0.934) and recall (0.876) are unchanged.
+- **Lamp check:** the first version marked 42% of the detected test lights unclear, because it also did so when it found no lit lamp. Version 2 keeps YOLO's colour in that case:
+
+  | Test set (1,037 lights detected) | Correct | Wrong colour | Unclear |
+  |---|---|---|---|
+  | YOLO only | 1,002 | 35 | 0 |
+  | YOLO + lamp check v1 | 594 | 4 | 439 (42%) |
+  | YOLO + lamp check v2 (app) | 924 | 31 | 82 (8%) |
+
+  On this dataset YOLO is already right on 96.6% of the lights it finds, and there are no lights with several lamps on, so version 2 fixes only 4 wrong colours. Its value is on input unlike the training data, such as a photo with all three lamps lit, which becomes "unclear" instead of a single colour.
 
 Full details, plots and the error analysis are in `notebooks/traffic_light_detection.ipynb`; every training run is logged in `experiments.md`.
 
@@ -51,7 +60,7 @@ Full details, plots and the error analysis are in `notebooks/traffic_light_detec
 - **Small, distant lights** are often missed (see the 22 px figure above).
 - **One colour per light.** The dataset labels each light with a single colour, so the model can't describe a light with several lamps lit; the lamp check turns those cases into "unclear" instead of guessing.
 - **Different from the training data.** The dataset is curated (yellow is as common as red and green, which real traffic is not). On a dashcam clip from another country, the model missed a distant red light and took a car's tail light for a red light.
-- **Lamp check.** Unusual lamp designs (for example a pedestrian figure drawn inside a red lamp) come out as "unclear", and very dim lamps can be missed.
+- **Lamp check.** It marks about 8% of correct lights as "unclear" (often sunlight on unlit lamps or the glow around a bright lamp), and it can't judge dim or overexposed lamps, so it keeps YOLO's colour there and catches only a few of YOLO's colour mistakes.
 - **Video.** Frames are judged one at a time (no smoothing between frames); at most 900 frames (about 30 seconds) are processed.
 - This is a student project. **Do not use it for real driving decisions.**
 
