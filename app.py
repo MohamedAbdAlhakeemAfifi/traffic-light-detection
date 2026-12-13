@@ -31,9 +31,9 @@ with st.sidebar:
                            help="Remove overlapping boxes even when they have different colours, "
                                 "keeping only the most confident one.")
     lamp_check = st.checkbox("Lamp check (safety)", value=True,
-                             help="Look inside each box for lamps that are on. If they don't match "
-                                  "the colour YOLO predicted (several colours lit, none lit, or a "
-                                  "different colour), the light is shown as 'unclear'.")
+                             help="Look inside each box for lamps that are on. If several colours are lit, "
+                                  "or the lit lamp is a different colour from YOLO's prediction, "
+                                  "the light is shown as 'unclear'.")
     st.info("Student project. Do not use it for real driving decisions.")
 
 image_tab, video_tab = st.tabs(["Image", "Video"])

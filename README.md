@@ -8,7 +8,7 @@ Finds traffic lights in dashcam images and video and reports each one as **red**
 
 1. **Detection (deep learning).** YOLO11n, fine-tuned on 6,846 images, returns a box and a colour (red, yellow, green) for every traffic light. Overlapping boxes are merged even when their colours differ (class-agnostic NMS), so one light gets one box.
 2. **Lamp check (OpenCV).** Inside each box, `model/lamp_check.py` finds the bright spots (lamps that are on) and reads each spot's colour from the saturated glow around it. The centre of a lit lamp is often overexposed and looks white or yellow, so the glow is more reliable than the centre.
-3. **Decision.** One lit lamp with the same colour as YOLO gives that colour. Several colours, no lit lamp, or a different colour gives **unclear**, drawn in grey. Boxes under 15 px tall are too small to check, so YOLO's colour is kept.
+3. **Decision.** If the check sees several colours lit, or one lit lamp of a different colour from YOLO's, the light is **unclear**, drawn in grey. Otherwise YOLO's colour is kept: when the lit lamp matches, when no lit lamp is found (dim or overexposed lamps), and for boxes under 15 px tall, which are too small to check.
 
 Both steps can be switched off in the app's sidebar to compare.
 
@@ -37,6 +37,12 @@ Validation scores were 0.944 (mAP@50) and 0.673 (mAP@50-95); the small gap to te
 - Only 37 of 1,040 detected lights (3.6%) got the wrong colour. Most errors are missed or extra detections, not colour mix-ups.
 - Red is the weakest class: 51 of 385 red lights were missed. Missed red lights have a median height of 22 px, against 103 px for the ones found.
 - Many "extra" red detections are real lights that were never labeled in the dataset, so the true precision is probably a little higher.
+
+**Choices checked on the data** (notebook section 6):
+
+- **Image size:** running the 640-trained model at a larger size made it worse on the test set (mAP@50 0.897 at 640, 0.886 at 960, 0.849 at 1280; red recall 0.847, 0.810, 0.751), so the app keeps 640.
+- **Confidence threshold:** on the validation split, mean F1 is highest at 0.28 and almost flat between 0.2 and 0.5, so the app keeps 0.25.
+- **One colour per light:** with class-agnostic NMS, as in the app, test mAP@50 is 0.897 instead of 0.916; precision (0.934) and recall (0.876) are unchanged.
 
 Full details, plots and the error analysis are in `notebooks/traffic_light_detection.ipynb`; every training run is logged in `experiments.md`.
 
@@ -76,7 +82,7 @@ Training runs in Google Colab (`notebooks/traffic_light_detection.ipynb`, T4 GPU
 | Epochs | 50 (early stopping patience 15; all 50 ran) |
 | Batch | 16 |
 | Optimizer | AdamW, learning rate 0.001429 (chosen automatically) |
-| Augmentation | Mosaic (off for the last 10 epochs), horizontal flip 0.5, **no vertical flip** (it would put red below green), HSV colour jitter |
+| Augmentation | Mosaic (off for the last 10 epochs), horizontal flip 0.5, HSV colour jitter. YOLO's vertical flip was off, but the dataset already contains upside-down copies (see Dataset) |
 | Seed | 42, deterministic |
 | Training time | 1.44 hours |
 
@@ -84,8 +90,8 @@ Training runs in Google Colab (`notebooks/traffic_light_detection.ipynb`, T4 GPU
 
 - **DATA ANALYTICS**, version 2, by the Roboflow Universe workspace *lisatrafficlights*: https://universe.roboflow.com/lisatrafficlights/data-analytics-ncbsw-edeak/dataset/2
 - **License:** CC BY 4.0
-- 8,579 images (3,355 unique original photos), 3 classes: green, red, yellow.
-- **Changes we made:** the download had no validation or test set, so we split it 80/10/10 ourselves (train 6,846, valid 746, test 987 images). Copies of the same photo were kept in the same split to avoid data leakage.
+- 8,579 images from 3,355 original photos, 3 classes: green, red, yellow. 1,192 of the originals have extra copies that were rotated, mirrored, cropped or turned upside down before the dataset was uploaded.
+- **Changes we made:** the download had no validation or test set, so we split it 80/10/10 ourselves (train 6,846, valid 746, test 987 images). All copies of a photo were kept in the same split, so the test set never contains a rotated or flipped copy of a training image.
 
 ## Repository structure
 
