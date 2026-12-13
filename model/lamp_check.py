@@ -5,9 +5,10 @@ the colour of each one. The colour is read from the saturated pixels in and arou
 the spot: the centre of a lit lamp is often overexposed (white or yellow-white),
 but its glow keeps the real colour.
 
-If lamps of more than one colour are lit, no lamp is lit, or the lit lamp doesn't
-match what YOLO said, the light is reported as "unclear" instead of a possibly
-wrong colour.
+If lamps of more than one colour are lit, or the lit lamp doesn't match what YOLO
+said, the light is reported as "unclear" instead of a possibly wrong colour. If no
+lit lamp is found (a dim, overexposed or tiny lamp), the check can't tell, so
+YOLO's colour is kept.
 """
 
 import cv2
@@ -69,9 +70,15 @@ def lit_lamps(crop_bgr, min_spot=0.01, relative=0.25):
 
 
 def decide_state(yolo_colour, crop_height, lit, min_check_height=15):
-    """Final state: the YOLO colour, or "unclear" when the lamp check disagrees."""
+    """Final state: the YOLO colour, or "unclear" when the lamp check disagrees.
+
+    Version 2 (13 Dec): "no lamp found" keeps YOLO's colour. Version 1 returned
+    "unclear" there, which turned 42% of the test lights unclear (notebook 6.5).
+    """
     if crop_height < min_check_height:
         return yolo_colour          # too small to look inside, trust YOLO
+    if not lit:
+        return yolo_colour          # no lit lamp found: the check can't tell
     if lit == [yolo_colour]:
         return yolo_colour
-    return "unclear"                # no lamp, several colours, or a different colour
+    return "unclear"                # several colours, or a different colour
