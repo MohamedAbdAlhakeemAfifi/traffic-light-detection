@@ -4,6 +4,18 @@ Finds traffic lights in dashcam images and video and reports each one as **red**
 
 **Live demo:** https://traffic-light-detection-mgclgbndtmmphw9c86ifaq.streamlit.app
 
+## Screenshots
+
+![The app finds a red light; YOLO and the lamp check agree](docs/app_red.jpg)
+
+*A red light: YOLO's colour and the lit lamp agree, so the state is red.*
+
+![A yellow light marked unclear because of green leaves behind it](docs/app_unclear.jpg)
+
+*A yellow light marked unclear: the lamp check took the bright green leaves behind the light for a lit green lamp (see Known limitations).*
+
+Both images come from the Roboflow dataset below (CC BY 4.0) and may be training images.
+
 ## How it works
 
 1. **Detection (deep learning).** YOLO11n, fine-tuned on 6,846 images, returns a box and a colour (red, yellow, green) for every traffic light. Overlapping boxes are merged even when their colours differ (class-agnostic NMS), so one light gets one box.
@@ -60,7 +72,7 @@ Full details, plots and the error analysis are in `notebooks/traffic_light_detec
 - **Small, distant lights** are often missed (see the 22 px figure above).
 - **One colour per light.** The dataset labels each light with a single colour, so the model can't describe a light with several lamps lit; the lamp check turns those cases into "unclear" instead of guessing.
 - **Different from the training data.** The dataset is curated (yellow is as common as red and green, which real traffic is not). On a dashcam clip from another country, the model missed a distant red light and took a car's tail light for a red light.
-- **Lamp check.** It marks about 8% of correct lights as "unclear" (often sunlight on unlit lamps or the glow around a bright lamp), and it can't judge dim or overexposed lamps, so it keeps YOLO's colour there and catches only a few of YOLO's colour mistakes.
+- **Lamp check.** It marks about 8% of correct lights as "unclear" (often sunlight on unlit lamps or the glow around a bright lamp), and it can't judge dim or overexposed lamps, so it keeps YOLO's colour there and catches only a few of YOLO's colour mistakes. Bright, saturated background inside the box (for example sunlit green leaves) can be read as a lit lamp, which turns a correct light into "unclear" (second screenshot).
 - **Video.** Frames are judged one at a time (no smoothing between frames); at most 900 frames (about 30 seconds) are processed.
 - This is a student project. **Do not use it for real driving decisions.**
 
@@ -113,12 +125,13 @@ model/best.pt           trained weights
 notebooks/              data analysis, training and evaluation
 tests/                  automated tests (pytest)
 experiments.md          log of every training run
+docs/                   screenshots used in this README
 .streamlit/config.toml  upload size limit (50 MB)
 ```
 
 ## License
 
-This project uses Ultralytics YOLO, which is licensed under AGPL-3.0. The dataset is licensed under CC BY 4.0.
+This project is released under the GNU AGPL-3.0 (see `LICENSE`). It uses Ultralytics YOLO, which is licensed under AGPL-3.0. The dataset is licensed under CC BY 4.0.
 
 ## Team
 
